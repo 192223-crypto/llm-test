@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Тест модели</title>
+<style>
+body{font-family:sans-serif;background:#0A0A0A;color:#eee;padding:16px}
+button,input{font-size:16px;padding:10px;border-radius:10px;border:0;margin:4px 0;width:100%}
+pre{white-space:pre-wrap}
+</style></head><body>
+<h3>Тест локальной модели</h3>
+<div id="status">Проверяю WebGPU…</div>
+<button id="go">Загрузить модель</button>
+<input id="q" value="Привет! Кто ты?">
+<button id="send" disabled>Отправить</button>
+<pre id="out"></pre>
+<script type="module">
+import * as webllm from "https://esm.run/@mlc-ai/web-llm@0.2.85";
+const $ = id => document.getElementById(id);
+if (!navigator.gpu) {
+  $("status").textContent = "WebGPU недоступен: нужен iOS 26+ и Safari.";
+} else {
+  const ds = webllm.prebuiltAppConfig.model_list.map(m => m.model_id).filter(id => /deepseek/i.test(id));
+  $("status").textContent = "WebGPU есть. DeepSeek-модели: " + (ds.join(", ") || "нет");
+}
+let engine;
+$("go").onclick = async () => {
+  try {
+    $("status").textContent = "Загрузка…";
+    engine = await webllm.CreateMLCEngine("Llama-3.2-1B-Instruct-q4f16_1-MLC",
+      {initProgressCallback: p => $("status").textContent = p.text});
+    $("status").textContent = "Готово";
+    $("send").disabled = false;
+  } catch (e) { $("status").textContent = "Ошибка: " + e.message; }
+};
+$("send").onclick = async () => {
+  try {
+    $("out").textContent = "";
+    const chunks = await engine.chat.completions.create(
+      {messages: [{role: "user", content: $("q").value}], stream: true});
+    for await (const c of chunks) $("out").textContent += c.choices[0]?.delta?.content || "";
+  } catch (e) { $("out").textContent = "Ошибка: " + e.message; }
+};
+</script></body></html>
